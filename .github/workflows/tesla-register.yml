@@ -1,0 +1,25 @@
+name: Tesla Register
+
+on:
+  workflow_dispatch:
+
+jobs:
+  register:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Register Tesla partner account
+        env:
+          TESLA_CLIENT_SECRET: ${{ secrets.TESLA_CLIENT_SECRET }}
+        run: |
+          set -euo pipefail
+          token_response=$(curl -sS -X POST https://fleet-auth.prd.vn.cloud.tesla.com/oauth2/v3/token -H 'Content-Type: application/x-www-form-urlencoded' --data-urlencode 'grant_type=client_credentials' --data-urlencode 'client_id=72594bf5-79c8-4d51-8d12-07a279deb38a' --data-urlencode "client_secret=$TESLA_CLIENT_SECRET" --data-urlencode 'scope=openid vehicle_device_data' --data-urlencode 'audience=https://fleet-api.prd.na.vn.cloud.tesla.com')
+          access_token=$(printf '%s' "$token_response" | python3 -c 'import sys, json; print(json.load(sys.stdin).get("access_token", ""))')
+          if [ -z "$access_token" ]; then
+            echo "Failed to obtain access token"
+            exit 1
+          fi
+          response=$(curl -sS -w '\n%{http_code}' -X POST https://fleet-api.prd.na.vn.cloud.tesla.com/api/1/partner_accounts -H "Authorization: Bearer $access_token" -H 'Content-Type: application/json' -d '{"domain":"vsatish6.github.io"}')
+          http_status=$(printf '%s\n' "$response" | tail -n 1)
+          response_body=$(printf '%s\n' "$response" | sed '$d')
+          echo "HTTP status: $http_status"
+          echo "Response body: $response_body"
